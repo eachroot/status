@@ -1,8 +1,21 @@
-# EachRoot Status · 森邻服务状态
+# [![EachRoot Status](readme-assets/header.svg)](https://status.eachroot.org/)
 
-[English](https://status.eachroot.org/) · [简体中文](https://status.eachroot.org/zh/) · [Public JSON](https://status.eachroot.org/api/status.json)
+**English** · [简体中文](README.zh-CN.md) · **[View live status](https://status.eachroot.org/)** · [Public JSON](https://status.eachroot.org/api/status.json) · [Troubleshooting](https://docs.eachroot.org/help/troubleshooting.html)
 
-A Cloudflare Worker probes public endpoints every five minutes. The website and JSON endpoint read the latest aggregate from a dedicated KV namespace. Opening the page or clicking Refresh never runs a probe.
+EachRoot checks its public services every five minutes. If the checks pass but your phone cannot send a draft, [check the paired computer](https://docs.eachroot.org/kinlink/send.html) first. The probes never sign in, pair devices, publish a post, submit comments or verify your own site.
+
+## How to read the page
+
+| State | What happened |
+| --- | --- |
+| Operational | The latest check passed from the monitor's location. Other regions may see different results. |
+| Rechecking | One check failed. The next scheduled check can confirm the issue. |
+| Issue | Two consecutive checks failed. The next pass records recovery. |
+| Unknown | There is no sample, or the last one is at least 12 minutes old. |
+
+For example, if the last sample was at 10:00 UTC and no more arrive, the page shows **Unknown** at 10:12. A missed slot breaks the sequence. If it interrupts an incident, the record ends at the last observed failure and the recovery time stays unknown.
+
+A Cloudflare Worker runs the checks and stores the results in KV. Refreshing the page reads the stored snapshot. It never starts a new probe. KV updates can take time to appear.
 
 ## What the checks cover
 
@@ -15,12 +28,14 @@ A Cloudflare Worker probes public endpoints every five minutes. The website and 
 | Ethna | HTML from a public IPNS sample and a separate DNSLink TXT lookup |
 | Websites | HTTP 200 and expected title on each of six English homepages |
 
-This is a single monitoring job. Its timings reflect its own connection. It cannot establish availability in every region. A problem with the public sample may also affect the Ethna check. Authentication, pairing, storage of individual sites, publishing and posting comments are outside the scope of these checks.
+The Ethna check also depends on the availability of the sample site. The monitor runs up to four checks at once, with ten seconds per check and a fixed five-minute UTC schedule.
 
 ## Reading the data
 
-- Each run uses a fixed UTC five-minute slot, up to four concurrent checks and a ten-second budget per check. An unsuccessful check is immediately visible. Two consecutive failed slots open an incident. A subsequent pass marks recovery.
-- A missed slot interrupts the sequence. An interrupted incident ends at the last observed failure. Its actual recovery time is unknown. With no sample or after 12 minutes, current status is unknown. KV propagation can briefly delay the latest update.
+```sh
+curl -fsS https://status.eachroot.org/api/status.json
+```
+
 - `/api/status.json` returns schema 1. All timestamps are Unix milliseconds. `checkedAt` is the scheduled slot, `asOf` the response time and `ms` the duration of that service's latest probe. HTTP status 0 means no HTTP response was recorded. Check `state` and `result` as a successful HTTP response can still fail validation.
 - Each `hours` or `days` entry is `[UTC bucket start, passes, samples]`. The page shows the current bucket and up to 23 prior hours or 29 prior days. Missing intervals stay blank. Up to 60 ended incidents from the last 30 days are shown. Open incidents appear on the affected services.
 - Static assets and page rendering work without client JavaScript. A visible tab with scripting enabled fetches new data every minute. The public page does not send alerts.
@@ -43,9 +58,3 @@ npx wrangler dev --local --test-scheduled
 2. For an existing deployment, check the active version and existing `HISTORY` binding first. The checked-in config is for local development. Use a private deployment configuration with the existing namespace ID and the custom domain. Keep the five-minute schedule, logging settings and disabled preview URLs. Do not create a replacement namespace during an upgrade.
 3. Upload `worker.mjs`, `monitor.mjs`, `public/view.mjs` and the generated `assets.mjs` as ES modules or deploy the equivalent Wrangler bundle. Verify that the reviewed version receives all traffic. Check both languages, HTTPS, JSON and advancing timestamps over two scheduler runs. No website request can trigger the scheduler.
 4. If a deployment fails, roll back to the previous working version and verify the custom domain, scheduler and namespace again. Preserve `observations:v1`. Any incompatible data change needs a separate migration and recovery plan.
-
-## 中文说明
-
-状态页每五分钟从 Cloudflare 读取公开接口，网页刷新只读取已有结果。一次失败显示为待复查，连续两次失败记为故障，下次通过时记录恢复。采样中断时不推测恢复时间，超过十二分钟没有新记录就显示待确认。空缺时段不参与统计。
-
-按 UTC 保存最近 24 个小时、30 个自然日的采样计数和最近 60 条已结束的故障。检查不登录账号、不发文、不发评论，也不能证明所有地区、设备或个人站点都可用。
