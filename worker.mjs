@@ -4,7 +4,8 @@ import assets from './assets.mjs'
 
 const hostname = 'status.eachroot.org'
 const origin = 'https://' + hostname
-const types = { mjs:'text/javascript', svg:'image/svg+xml', css:'text/css' }
+const types = { mjs:'text/javascript', svg:'image/svg+xml', css:'text/css', ico:'image/x-icon' }
+const favicon = Uint8Array.from(atob(assets['/favicon.ico']), c => c.charCodeAt(0))
 const common = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options':'nosniff',
@@ -41,7 +42,8 @@ function page(data, zh, period) {
   <link rel="alternate" hreflang="en" href="${origin}/">
   <link rel="alternate" hreflang="zh-CN" href="${origin}/zh/">
   <link rel="alternate" hreflang="x-default" href="${origin}/">
-  <link rel="icon" href="/icon.svg">
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48 64x64">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any">
   <link rel="stylesheet" href="/layout.css">
   <script type="module" src="/client.mjs"></script>
 </head>
@@ -73,7 +75,7 @@ async function respond(request, env) {
   const path = url.pathname
   function send(body, type='text/plain', status=200, headers={}) {
     return new Response(request.method==='HEAD' ? null : body,{
-      status,headers:{...common,'Content-Type':type+'; charset=utf-8',...headers}
+      status,headers:{...common,'Content-Type':body instanceof Uint8Array ? type : type+'; charset=utf-8',...headers}
     })
   }
   if (![hostname,'localhost','127.0.0.1','[::1]'].includes(url.hostname)) return send('Not found','text/plain',404)
@@ -81,7 +83,8 @@ async function respond(request, env) {
   if (!['GET','HEAD'].includes(request.method)) return send('Method not allowed','text/plain',405,{Allow:'GET, HEAD'})
   if (path === '/zh') return Response.redirect(url.origin + '/zh/' + url.search,301)
   if (Object.hasOwn(assets,path)) {
-    return send(assets[path],types[path.split('.').at(-1)],200,{'Cache-Control':'public, max-age=300, no-transform'})
+    const body = path === '/favicon.ico' ? favicon : assets[path]
+    return send(body,types[path.split('.').at(-1)],200,{'Cache-Control':'public, max-age=300, no-transform'})
   }
   if (path === '/robots.txt') return send('User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n')
   if (path === '/sitemap.xml') return send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${origin}/</loc></url><url><loc>${origin}/zh/</loc></url></urlset>`,'application/xml')
