@@ -17,13 +17,13 @@ export function labels(zh) {
         '中继健康检查应返回 HTTP 204。接收稿件还需要电脑在线并已完成配对。'), 'kinlink/send'],
     kintalk: [t('KinTalk comments','KinTalk 评论中继'), 'kintalk', 'kintalk.eachroot.com',
       t('Checks NIP-11 relay metadata, then opens a secure WebSocket and waits for the end of a read-only comment subscription. No comment is posted.',
-        '检查 NIP-11 中继信息，再通过安全 WebSocket 发起只读订阅，等待中继返回历史读取完成信号。不会发布评论。'), 'kintalk/threads'],
+        '检查 NIP-11 中继信息，再通过安全 WebSocket 发起只读订阅，等待中继返回 EOSE，表示历史消息已发送完毕。不会发布评论。'), 'kintalk/threads'],
     widget: [t('KinTalk-kit script','KinTalk-kit 评论脚本'), 'code', 'cdn.eachroot.com/kintalk/v1/comments.js',
       t('Downloads the JavaScript file and checks its media type and component markers without executing it.',
         '下载脚本，核对 JavaScript 类型和组件标记，不执行脚本。'), 'kintalk/embed'],
     gateway: [t('Ethna gateway','Ethna 公共网关'), 'globe', 'ethna.me/ipns/puremix.eth/',
       t('Checks that a public IPNS sample returns an HTML page. An unavailable sample or its upstream content can affect this result. Other sites may behave differently.',
-        '通过公开 IPNS 样本站点检查网页能否返回。样本来源异常也会影响结果，其他站点的情况可能不同。'), 'kinpage/domains'],
+        '访问一个公开的 IPNS 示例站点，检查网关能否返回 HTML 页面。如果示例站点或其上游内容不可用，这项检查也可能失败。此时其他站点仍可能正常访问。'), 'kinpage/domains'],
     dnslink: [t('DNSLink resolution','DNSLink 解析'), 'dns', 'dns.ethna.me/dns-query',
       t('Queries the public TXT record for _dnslink.puremix.eth and checks for an IPNS or IPFS content path.',
         '查询 _dnslink.puremix.eth 的公开 TXT 记录，核对响应中是否包含 IPNS 或 IPFS 内容路径。'), 'developers/endpoints'],
@@ -73,7 +73,7 @@ export function render(data, zh, period, now) {
   const issues = fresh ? data.services.filter(s=>s.state !== 'ok') : []
   const summary = fresh
     ? t(`${passed} of ${data.services.length} checks passed.`, `${data.services.length} 项检查中有 ${passed} 项通过。`)
-    : last ? t('The latest sample is out of date. Showing historical data only.', '最近一次检查已过期，当前仅展示历史数据。')
+    : last ? t('The latest sample is out of date. Showing historical data only.', '上次检查结果已过期，目前只显示历史数据。')
       : t('No recent sample is available. Check back shortly.', '暂无可用的检查结果，请稍后再试。')
   const heading = state === 'checking' && issues.length > 1 ? t('Rechecking services','有服务待复查') : title[state]
 
@@ -96,7 +96,7 @@ export function render(data, zh, period, now) {
     const latency = row.result==='ok' && fresh ? row.ms+' ms' : '—'
     const lastResult = row.result ? (row.status?'HTTP '+row.status+' · ':'')+reason[row.result] : t('No sample','暂无数据')
     const help = guide ? '<a href="'+docs+guide+'.html">'+ t('Related guide','相关指南') + '</a>' : '<a href="https://'+address+route+'">'+ t('Visit website','访问网站')+'</a>'
-    const description=info || t('Checks the English homepage for HTTP 200 and the expected site title.', '检查英文首页能否返回 HTTP 200 和预期站点标题。')
+    const description=info || t('Checks the English homepage for HTTP 200 and the expected site title.', '检查英文首页的 HTTP 状态码是否为 200，并核对网页标题。')
     return `<details id="${row.id}" class="service" data-state="${row.state}">
       <summary>
         <span class="name"><span class="glyph">${icon(glyph)}</span>${name}</span>
@@ -108,7 +108,7 @@ export function render(data, zh, period, now) {
       <div class="more">
         <p><code>${escape(address)}</code> · ${help}</p><p>${description}</p>
         <p>${t('Last result','上次结果')} · ${lastResult}${row.since && fresh?' · '+t('First failed check','首次失败')+' '+date(row.since):''}</p>
-        ${table.length?`<details class="samples"><summary>${t('Sample history','历史采样')} · ${ratio}</summary><ul>${table.reverse().join('')}</ul></details>`:''}
+        ${table.length?`<details class="samples"><summary>${t('Sample history','历次检查结果')} · ${ratio}</summary><ul>${table.reverse().join('')}</ul></details>`:''}
       </div></details>`
   }
   function section(name, rows) {
@@ -148,16 +148,16 @@ export function render(data, zh, period, now) {
     <span><i class="bad"></i>${t('Failed','失败')}</span>
     <span><i></i>${t('No samples','无采样')}</span>
   </div>
-  <p class="explainer">${days?t('Each bar covers one UTC day.', '每格代表一个 UTC 自然日。'):t('Each bar covers one UTC hour.', '每格代表一个 UTC 小时。')}
-    ${t('Open a row for its scope and sample counts.', '展开服务行可查看检查范围及采样次数。')}</p>
+  <p class="explainer">${days?t('Each bar covers one UTC day.', '每格代表一个 UTC 自然日。'):t('Each bar covers one UTC hour.', '每格代表一小时，时间按 UTC 显示。')}
+    ${t('Open a row for its scope and sample counts.', '展开某项服务，查看检查内容和次数。')}</p>
   <section class="events">
     <h2>${t('Recent incidents','近期故障')}</h2>
     ${issues.filter(s=>s.state==='down').map(s=>`<div class="event"><strong>${services[s.id][0]} · ${t('Ongoing','持续中')}</strong><p>${date(s.since)} · ${reason[s.result]}</p></div>`).join('')}
     ${incidents.map(item=>`<div class="event"><strong>${services[item.id][0]} · ${item.interrupted?t('Monitoring gap','监测中断'):t('Recovered','已恢复')}</strong><p>${date(item.start)} – ${date(item.end)} · ${reason[item.reason]}</p></div>`).join('')}
-    ${!incidents.length && state!=='down'?`<p>${!fresh?t('Current results are unavailable.', '当前检查结果不可用。'):t('No confirmed incidents recorded since ','自 ')+date(Math.max(data.firstCheck,now-30*DAY))+t('.',' 起，尚未记录到确认的故障。')}</p>`:''}
+    ${!incidents.length && state!=='down'?`<p>${!fresh?t('Current results are unavailable.', '当前检查结果不可用。'):t('No confirmed incidents recorded since ','自 ')+date(Math.max(data.firstCheck,now-30*DAY))+t('.',' 起，尚无已确认的故障记录。')}</p>`:''}
   </section>
   <details class="method"><summary>${t('How do these checks work?', '如何判断服务状态？')}</summary>
-    <p>${t('One Cloudflare monitoring job reads public endpoints every five minutes. The response time is measured from that job. A ten-second timeout, an unexpected reply or a network error counts as a failed check.', 'Cloudflare 上的一个监测任务每五分钟读取一次公共接口。响应时间从该任务发出请求时算起。超过十秒、返回内容不符合预期或网络出错均计为检查失败。')}</p>
+    <p>${t('One Cloudflare monitoring job reads public endpoints every five minutes. The response time is measured from that job. A ten-second timeout, an unexpected reply or a network error counts as a failed check.', '监测程序在 Cloudflare 上运行，每五分钟调用一次公开接口。响应时间从监测程序发出请求时算起。超过十秒、返回内容不符合预期或网络出错均计为检查失败。')}</p>
     <p>${t('Two consecutive failed checks open an incident. The next pass marks recovery. A monitoring gap ends the observed interval without confirming a recovery. After 12 minutes without a new sample, the current status becomes unknown.', '连续两次失败后记为故障，下次通过时记为恢复。监测中断只记录至最后一次失败，不推断恢复时间。超过 12 分钟没有新数据时，当前状态显示为待确认。')}</p>
     <p>${t('History shows up to 30 UTC days and the latest 60 incidents. Missing checks are excluded. These probes do not sign in, publish content or test a particular device or every region.', '展示最近 30 个 UTC 自然日的检查和最多 60 条故障记录，缺失的采样不计入结果。检查不登录账号、不发布内容，也不代表特定设备或所有地区的体验。')}</p>
     <p><a href="${docs}help/troubleshooting.html">${t('Troubleshooting','常见问题排查')}</a> · <a href="/api/status.json">JSON API</a></p>
